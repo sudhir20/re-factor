@@ -1,0 +1,30 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: ansible-rhel-health-check-run
+spec:
+  pipelineRef:
+    name: ansible-rhel-health-check-pipeline
+  params:
+    - name: REPO_URL
+      value: https://github.com/your-org/your-repo.git
+    - name: REPO_REVISION
+      value: main
+    - name: PLAYBOOK_PATH
+      value: system_health_check.yml
+    - name: INVENTORY_PATH
+      value: inventory/hosts
+    - name: EE_IMAGE
+      value: quay.io/ansible/awx-ee:latest
+  workspaces:
+    - name: shared-workspace
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+    - name: logs
+      emptyDir: {}
+  serviceAccountName: pipeline-runner

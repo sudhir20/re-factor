@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ansible-ee-runtime
+data:
+  EE_IMAGE: quay.io/ansible/awx-ee:latest
+  EE_NAME: awx-ee
+  EE_TAG: latest

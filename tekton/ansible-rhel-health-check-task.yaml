@@ -1,0 +1,78 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: ansible-rhel-health-check
+spec:
+  description: Run the RHEL system verification playbook using a containerized Ansible execution environment.
+  params:
+    - name: PLAYBOOK_PATH
+      type: string
+      default: system_health_check.yml
+    - name: INVENTORY_PATH
+      type: string
+      default: inventory/hosts
+    - name: LOG_DIR
+      type: string
+      default: /workspace/output
+    - name: EE_IMAGE
+      type: string
+      default: quay.io/ansible/awx-ee:latest
+  workspaces:
+    - name: source
+      description: Git workspace that contains the playbook and inventory file.
+    - name: logs
+      description: Workspace used to store the generated Ansible log.
+  volumes:
+    - name: ssh-credentials
+      secret:
+        secretName: ansible-ssh-key
+        optional: true
+  steps:
+    - name: run-ansible-playbook
+      image: $(params.EE_IMAGE)
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: ANSIBLE_HOST_KEY_CHECKING
+          value: "False"
+      volumeMounts:
+        - name: ssh-credentials
+          mountPath: /tekton/home/.ssh
+          readOnly: true
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+
+        PLAYBOOK="$(params.PLAYBOOK_PATH)"
+        INVENTORY="$(params.INVENTORY_PATH)"
+        LOG_DIR="$(params.LOG_DIR)"
+        LOG_FILE="$LOG_DIR/ansible-rhel-health.log"
+
+        mkdir -p "$LOG_DIR"
+
+        if [ ! -f "$PLAYBOOK" ]; then
+          echo "ERROR: playbook not found at $PLAYBOOK" | tee "$LOG_FILE"
+          exit 1
+        fi
+
+        if [ ! -f "$INVENTORY" ]; then
+          echo "ERROR: inventory file not found at $INVENTORY" | tee "$LOG_FILE"
+          exit 1
+        fi
+
+        echo "Starting Ansible execution..."
+        echo "Playbook: $PLAYBOOK"
+        echo "Inventory: $INVENTORY"
+        echo "Log file: $LOG_FILE"
+
+        set +e
+        ansible-playbook -i "$INVENTORY" "$PLAYBOOK" 2>&1 | tee "$LOG_FILE"
+        RC=${PIPESTATUS[0]}
+        set -e
+
+        if [ "$RC" -ne 0 ]; then
+          echo "ERROR: Ansible execution failed with exit code $RC" | tee -a "$LOG_FILE"
+          exit "$RC"
+        fi
+
+        echo "Ansible execution completed successfully."
+        echo "$LOG_FILE" > /tekton/results/log-file

@@ -1,0 +1,59 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: ansible-rhel-health-check-pipeline
+spec:
+  description: OpenShift Tekton pipeline to run the RHEL system health verification playbook.
+  params:
+    - name: REPO_URL
+      type: string
+    - name: REPO_REVISION
+      type: string
+      default: main
+    - name: PLAYBOOK_PATH
+      type: string
+      default: system_health_check.yml
+    - name: INVENTORY_PATH
+      type: string
+      default: inventory/hosts
+    - name: EE_IMAGE
+      type: string
+      default: quay.io/ansible/awx-ee:latest
+  workspaces:
+    - name: shared-workspace
+    - name: logs
+  tasks:
+    - name: fetch-source
+      taskRef:
+        name: git-clone
+        kind: Task
+      params:
+        - name: URL
+          value: $(params.REPO_URL)
+        - name: REVISION
+          value: $(params.REPO_REVISION)
+        - name: DELETE_EXISTING
+          value: "true"
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+
+    - name: run-ansible-health-check
+      runAfter:
+        - fetch-source
+      taskRef:
+        name: ansible-rhel-health-check
+      params:
+        - name: PLAYBOOK_PATH
+          value: $(params.PLAYBOOK_PATH)
+        - name: INVENTORY_PATH
+          value: $(params.INVENTORY_PATH)
+        - name: LOG_DIR
+          value: /workspace/output
+        - name: EE_IMAGE
+          value: $(params.EE_IMAGE)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: logs
+          workspace: logs

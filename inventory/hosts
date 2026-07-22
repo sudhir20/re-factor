@@ -1,0 +1,5 @@
+[rhel]
+rhel-node-01 ansible_host=192.168.1.10 ansible_user=ec2-user
+
+[rhel:vars]
+ansible_ssh_common_args='-o StrictHostKeyChecking=no'
